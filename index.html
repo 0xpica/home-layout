@@ -68,6 +68,7 @@ td.m{font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:now
 tr.it{cursor:pointer}
 tr.it:hover td, tr.it.on td{background:var(--chip)}
 .tg{font-family:var(--f-mono);font-size:.7rem;background:var(--ink);color:var(--panel);padding:0 4px;border-radius:3px}
+.schemes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.schemes button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:8px}.schemes .sw{display:flex;width:100%;height:20px;border-radius:5px;overflow:hidden;border:1px solid var(--line);margin-bottom:3px}.schemes small{font-size:.7rem;opacity:.8}
 .pal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pal .s{border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .pal .s .c{height:54px}
@@ -350,7 +351,7 @@ scene.add(sun,sun.target);
 const mats={};
 function M(col,o={}){const key=col+JSON.stringify(o);if(mats[key])return mats[key];
   const m=new THREE.MeshStandardMaterial({color:new THREE.Color(C(col)).convertSRGBToLinear(),roughness:o.r??0.85,metalness:o.m??0,transparent:o.op!=null,opacity:o.op??1,emissive:o.em?new THREE.Color(o.em).convertSRGBToLinear():0x000000,emissiveIntensity:o.ei??0,depthWrite:o.op==null});
-  return mats[key]=m;}
+  if(P[col])m.userData.pk=col;return mats[key]=m;}
 function box(x,z,w,d,y0,h,col,o){if(w<=0||d<=0||h<=0)return null;const g=new THREE.BoxGeometry(w,h,d);const m=new THREE.Mesh(g,M(col,o));m.position.set(x+w/2,y0+h/2,z+d/2);m.castShadow=!(o&&o.op!=null);m.receiveShadow=true;return m;}
 function cyl(x,z,rt,rb,y0,h,col,o,seg=20){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),M(col,o));m.position.set(x,y0+h/2,z);m.castShadow=true;return m;}
 
@@ -743,10 +744,45 @@ let curRoom='br1';function roomPane(id){curRoom=id;const r=ROOMS.find(x=>x.id===
   pr.querySelectorAll('tr.it').forEach(tr=>tr.onclick=()=>select(IT[+tr.dataset.i],true));
   pr.querySelectorAll('[data-walkin]').forEach(b=>b.onclick=()=>setWalk(true,{br1:'br1',br2:'br2',br3:'br3',liv:'liv',kit:'kit',uti:'uti',b1:'b1',b2:'b2',b3:'b3'}[b.dataset.walkin]||'liv'));}
 roomPane('br1');
-const pp=document.getElementById('p-pal');const grps=[...new Set(Object.values(P).map(p=>p.grp))];
-pp.innerHTML=`<h2>Sandal &amp; Sage</h2><p class="desc">Warm linen walls and light oak keep the house bright. Each bedroom gets its own accent colour on the headboard wall: cool sage and dusk blue for the two West-facing masters (they get hot afternoon sun), and warm terracotta for the North-lit Bedroom-3. Deep teal ties the living room together, and olive and brass ground the kitchen and pooja.</p>`+
+const pp=document.getElementById('p-pal');
+/* ---------- Colour schemes (switchable) ---------- */
+const BASE_P=JSON.parse(JSON.stringify(P));
+const SCHEMES={
+ rawcotton:{name:'Raw Cotton',tag:'Asian Paints 8459 (your plan)',
+  desc:'<b>Asian Paints Raw Cotton (8459)</b> on every wall: a warm off-white with a soft beige cast (LRV 67, about #DED5C6). It sits well with the oak, teak and brass, and Asian Paints lists it as ideal for the living room and the prayer room. The bedroom accent walls stay the same as Sandal &amp; Sage. <b>Fit check:</b> it suits the house. Two things to watch: (1) it is very close to the Sandstone floor and the cream quartz, so rooms read tone-on-tone; the accent walls, wood and curtains supply the contrast. (2) At LRV 67 it is a shade deeper than Warm Linen, so the North-lit Bedroom-3 and the dim lobby and passage look a little softer. Keep the ceilings bright white.',
+  c:{wall:['#DED5C6','Raw Cotton · AP 8459']}},
+ rawlight:{name:'Raw Cotton + lighter',tag:'AP 8459 + Fresh Fuel 9516',
+  desc:'Same idea, but split: <b>Raw Cotton (8459)</b> on the living-room and kitchen walls and <b>Fresh Fuel (9516)</b>, one step lighter in the same family (LRV 74, about #E7DECF), for the bedrooms, lobby and passage. In the 3D model the whole house shows Fresh Fuel, because walls share one paint material; read it as the bedroom view. Use this if Raw Cotton feels too heavy on a sample patch in the smaller rooms.',
+  c:{wall:['#E7DECF','Fresh Fuel · AP 9516 (bedrooms); Raw Cotton 8459 (living, kitchen)']}},
+ sandal:{name:'Sandal & Sage',tag:'v6 scheme',
+  desc:'Warm Linen walls and light oak keep the house bright. Each bedroom gets its own accent colour on the headboard wall: cool sage and dusk blue for the two West-facing masters (they get hot afternoon sun), and warm terracotta for the North-lit Bedroom-3. Deep teal ties the living room together, and olive and brass ground the kitchen and pooja.',
+  c:{}},
+ greige:{name:'Greige & Charcoal',tag:'Calm modern',
+  desc:'A cooler, quieter scheme: soft greige walls, olive-grey in Bedroom-1, slate blue in Bedroom-2 (good against the West sun), mushroom in Bedroom-3 and a charcoal TV wall. It suits the matte-black kitchen handles and fluted wood. It feels more modern, a little less warm.',
+  c:{wall:['#E4E1DA','Soft Greige'],sage:['#9A9C8E','Olive Grey'],dusk:['#5E6B78','Slate Blue'],terra:['#C9B8A6','Mushroom'],teal:['#3A3F44','Charcoal']}},
+ earthy:{name:'Clay & Ochre',tag:'Warm Indian earth',
+  desc:'Warm earth tones: ivory-sand walls, clay in Bedroom-1, cocoa in Bedroom-2, ochre in Bedroom-3 and a burnt-sienna TV wall. Rich with the teak, cane and brass, and the cosiest option. The West-facing master bedrooms will feel warm in the afternoon, so pair it with blackout curtains.',
+  c:{wall:['#EFE4D6','Ivory Sand'],sage:['#C58B6B','Clay'],dusk:['#8C6F5A','Cocoa'],terra:['#D9B77E','Ochre'],teal:['#7A3E2E','Burnt Sienna']}},
+ coastal:{name:'White & Indigo',tag:'Fresh and airy',
+  desc:'The brightest option: clean off-white walls with sea mist in Bedroom-1, deep indigo in Bedroom-2, sand in Bedroom-3 and an ocean-teal TV wall. It makes the rooms feel the largest and coolest; good for the hot West-facing rooms. Less cosy at night.',
+  c:{wall:['#F3F1EC','Soft White'],sage:['#A9C2C9','Sea Mist'],dusk:['#2E4A62','Indigo'],terra:['#E3C9A8','Sand'],teal:['#4F7C82','Ocean Teal']}},
+};
+let SCHEME='rawcotton';
+function setScheme(id){if(!SCHEMES[id])id='rawcotton';SCHEME=id;const sc=SCHEMES[id];
+  Object.keys(P).forEach(k=>{P[k].hex=BASE_P[k].hex;P[k].name=BASE_P[k].name;});
+  Object.entries(sc.c).forEach(([k,[hex,name]])=>{P[k].hex=hex;P[k].name=name;});
+  Object.values(mats).forEach(m=>{if(m.userData.pk)m.color.set(C(m.userData.pk)).convertSRGBToLinear();});
+  try{localStorage.setItem('scheme',id);}catch(_){}renderPal();if(typeof curRoom!=='undefined'&&curRoom)roomPane(curRoom);}
+function renderPal(){const sc=SCHEMES[SCHEME];const grps=[...new Set(Object.values(P).map(p=>p.grp))];
+ const sw=c=>['wall','sage','dusk','terra','teal'].map(k=>`<span style="flex:1;background:${(c[k]||[BASE_P[k].hex])[0]}"></span>`).join('');
+ pp.innerHTML=`<h2>Colour scheme</h2><p class="desc">Pick a scheme. Walls, accent walls and curtains change in the 3D model; wood, kitchen and bath finishes stay the same.</p>`+
+ `<div class="schemes" role="radiogroup" aria-label="Colour scheme">${Object.entries(SCHEMES).map(([id,x])=>`<button role="radio" aria-checked="${id===SCHEME}" aria-pressed="${id===SCHEME}" data-sc="${id}"><span class="sw">${sw(x.c)}</span><b>${x.name}</b><small>${x.tag}</small></button>`).join('')}</div>`+
+ `<h2 style="margin-top:14px">${sc.name}</h2><p class="desc">${sc.desc}</p>`+
  grps.map(g=>`<div class="grp">${g}</div><div class="pal">${Object.values(P).filter(p=>p.grp===g).map(p=>`<div class="s"><div class="c" style="background:${p.hex}"></div><div class="t"><b>${p.name}</b><code>${p.hex}</code><div>${p.use}</div></div></div>`).join('')}</div>`).join('')+
- `<p class="note" style="margin-top:14px">The hex codes are for screen reference. Match the final paint shades against physical shade cards in daylight.</p>`;
+ `<p class="note" style="margin-top:14px">The hex codes are for screen reference only (Raw Cotton and Fresh Fuel come from paintdb.com's digital match; the other schemes are concept colours, not specific brand shades). Buy sample pots, paint a 2'×2' patch on two walls, and judge it in daylight and at night before ordering.</p>`;
+ pp.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>setScheme(b.dataset.sc));}
+let _sc='rawcotton';try{_sc=localStorage.getItem('scheme')||'rawcotton';}catch(_){}
+setScheme(_sc);
 const tabs=[['t-rooms','p-rooms'],['t-pal','p-pal'],['t-ceil','p-ceil'],['t-board','p-board'],['t-plan','p-plan']];
 tabs.forEach(([t,p])=>document.getElementById(t).onclick=()=>tabs.forEach(([t2,p2])=>{document.getElementById(t2).setAttribute('aria-selected',t2===t);document.getElementById(p2).hidden=t2!==t;}));
 
